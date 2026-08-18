@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Fund {
+  id            String         @id @default(uuid())
+  name          String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  people        FundMember[]
+  expenses      Expense[]
+  contributions Contribution[]
+  months        MonthRecord[]
+  fundBills     FundBill[]
+}
+
+model Member {
+  id        String   @id @default(uuid())
+  name      String
+  mobile    String?  @unique
+  email     String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  fundMembers FundMember[]
+  fundBills   FundBill[]
+  reminders   ReminderLog[]
+}
+
+model FundMember {
+  id             String               @id @default(uuid())
+  fundId         String
+  fund           Fund                 @relation(fields: [fundId], references: [id])
+  memberId       String
+  member         Member               @relation(fields: [memberId], references: [id])
+  isActive       Boolean              @default(true)
+  totalPaid      Int                  @default(0) // In paise
+  totalAllocated Int                  @default(0) // In paise
+  expenses       ExpenseParticipant[]
+  contributions  Contribution[]
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@map("Person") // Ensure it maps to the existing "Person" table
+}
+
+model FundBill {
+  id          String    @id @default(uuid())
+  memberId    String
+  member      Member    @relation(fields: [memberId], references: [id])
+  fundId      String
+  fund        Fund      @relation(fields: [fundId], references: [id])
+  amount      Int
+  billDate    DateTime
+  dueDate     DateTime
+  status      String    @default("PENDING") // PENDING, PAID
+  paymentDate DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  reminders ReminderLog[]
+}
+
+model ReminderLog {
+  id               String   @id @default(uuid())
+  memberId         String
+  member           Member   @relation(fields: [memberId], references: [id])
+  fundBillId       String
+  fundBill         FundBill @relation(fields: [fundBillId], references: [id])
+  notificationType String // BILL_GENERATED, REMINDER, PAYMENT_CLEARED
+  recipientEmail   String
+  sentAt           DateTime @default(now())
+  status           String // SUCCESS, FAILED
+  errorMessage     String?
+  createdAt        DateTime @default(now())
+}
+
+model MonthRecord {
+  id        String    @id @default(uuid())
+  fundId    String
+  fund      Fund      @relation(fields: [fundId], references: [id])
+  name      String // e.g., "August 2026"
+  startDate DateTime
+  endDate   DateTime
+  isClosed  Boolean   @default(false)
+  expenses  Expense[]
+}
+
+model Category {
+  id       String    @id @default(uuid())
+  name     String
+  expenses Expense[]
+}
+
+model Expense {
+  id           String               @id @default(uuid())
+  fundId       String
+  fund         Fund                 @relation(fields: [fundId], references: [id])
+  monthId      String
+  month        MonthRecord          @relation(fields: [monthId], references: [id])
+  title        String
+  categoryId   String?
+  category     Category?            @relation(fields: [categoryId], references: [id])
+  amount       Int // In paise
+  date         DateTime             @default(now())
+  paidById     String
+  notes        String?
+  receiptUrl   String?
+  isVoided     Boolean              @default(false)
+  participants ExpenseParticipant[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+}
+
+model ExpenseParticipant {
+  id          String     @id @default(uuid())
+  expenseId   String
+  expense     Expense    @relation(fields: [expenseId], references: [id])
+  personId    String
+  person      FundMember @relation(fields: [personId], references: [id])
+  shareWeight Float
+  amount      Int // Calculated liability in paise
+}
+
+model Contribution {
+  id       String     @id @default(uuid())
+  fundId   String
+  fund     Fund       @relation(fields: [fundId], references: [id])
+  personId String
+  person   FundMember @relation(fields: [personId], references: [id])
+  amount   Int // In paise
+  date     DateTime   @default(now())
+  type     String     @default("CONTRIBUTION") // Or "ADJUSTMENT", "REFUND"
+  notes    String?
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  entityType String
+  entityId   String
+  action     String
+  changes    String // Stored as JSON string due to SQLite limitations
+  userId     String?
+  createdAt  DateTime @default(now())
+}
