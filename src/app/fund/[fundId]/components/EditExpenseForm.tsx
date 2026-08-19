@@ -20,7 +20,6 @@ interface ExpenseParticipant {
   shareWeight: number;
   amount: number;
 }
-
 interface Expense {
   id: string;
   title: string;
